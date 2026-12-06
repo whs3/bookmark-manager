@@ -18,6 +18,14 @@ test('addBookmark stores tags and blocks duplicates', async () => {
   await assert.rejects(store.addBookmark({ url: 'http://www.example.com' }), store.DuplicateError);
 });
 
+test('a newly added bookmark is marked as used now', async () => {
+  const before = Date.now();
+  const n = await store.addBookmark({ url: 'https://new.test' });
+  const b = (await store.loadAll()).bookmarks.find((x) => x.id === n.id);
+  assert.ok(b.lastUsed >= before && b.lastUsed <= Date.now());
+  assert.deepEqual(b.tags, []);
+});
+
 test('updateBookmark renames, moves, retags, and refuses to create a duplicate', async () => {
   const a = await store.addBookmark({ title: 'A', url: 'https://a.test' });
   await store.addBookmark({ title: 'B', url: 'https://b.test' });

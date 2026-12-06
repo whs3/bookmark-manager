@@ -135,7 +135,8 @@ export async function addBookmark({ title, url, tags = [], parentId }) {
   if (dup) throw new DuplicateError(dup);
   const node = await chrome.bookmarks.create({ title: title || url, url, ...(parentId ? { parentId } : {}) });
   const t = normalizeTags(tags);
-  if (t.length) await patchMeta(node.id, { tags: t });
+  // A bookmark you just added counts as used now, so it sorts to the top.
+  await patchMeta(node.id, { lastUsed: Date.now(), ...(t.length ? { tags: t } : {}) });
   return node;
 }
 

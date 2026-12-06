@@ -66,13 +66,29 @@ chrome.bookmarks.onCreated.addListener(async (id, node) => {
   invalidate();
   if (!node.url || browserImporting || isDataUrl(node.url)) return;
   const [settings, { bulkUntil = 0 }] = await Promise.all([getSettings(), chrome.storage.local.get('bulkUntil')]);
-  if (!settings.blockDuplicates || bulkUntil > Date.now()) return;
+  if (bulkUntil > Date.now()) return;
+  if (!settings.blockDuplicates) return markNewAsUsed(id, node);
   const others = ((await getIndex()).get(normalizeUrl(node.url)) || []).filter((b) => b.id !== id);
-  if (!others.length) return;
+  if (!others.length) return markNewAsUsed(id, node);
   await chrome.bookmarks.remove(id);
   const o = others[0];
   notify('Duplicate bookmark blocked', `Already saved as “${o.title}”${o.folder ? ` in ${o.folder}` : ''}.`);
 });
+
+// Bookmarks added outside this extension (e.g. the browser's ☆ button) count
+// as used when saved. The extension's own add/undo write metadata themselves
+// right after creating the node, so wait a moment and leave those alone.
+async function markNewAsUsed(id, node) {
+  await new Promise((r) => setTimeout(r, 1000));
+  const k = META_PREFIX + id;
+  if ((await chrome.storage.local.get(k))[k]) return;
+  try {
+    await chrome.bookmarks.get(id); // still there?
+  } catch {
+    return;
+  }
+  await patchMeta(id, { lastUsed: node.dateAdded || Date.now() });
+}
 
 chrome.bookmarks.onRemoved.addListener(async (id, info) => {
   invalidate();
