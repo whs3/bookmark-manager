@@ -363,8 +363,14 @@ export function fromBase64Url(s) {
   return new TextDecoder().decode(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
 }
 
+/** Unique per write, also across devices writing at the same moment. */
+export const newWriteId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+/** The write a chunk bookmark belongs to, or null if it isn't one of ours. */
+export const writeIdOf = (url) => (isDataUrl(url) && new URL(url).pathname.split('/')[1]) || null;
+
 /** entries → [{ url, title }] chunk bookmarks. */
-export function encodeMirror(entries, writeId = Date.now().toString(36)) {
+export function encodeMirror(entries, writeId = newWriteId()) {
   const b64 = toBase64Url(JSON.stringify({ v: 1, e: entries }));
   const parts = [];
   for (let i = 0; i < b64.length || i === 0; i += CHUNK_CHARS) parts.push(b64.slice(i, i + CHUNK_CHARS));
@@ -376,8 +382,9 @@ export function encodeMirror(entries, writeId = Date.now().toString(36)) {
 
 /**
  * Decode chunk-bookmark URLs (possibly from several writes/folders).
- * Returns { entries, complete } — complete=false if any write is missing chunks
- * or corrupt (e.g. still syncing), in which case the mirror must not be overwritten.
+ * Returns { entries, complete, completeIds }. Writes that are missing chunks or
+ * corrupt (e.g. still syncing) are skipped: complete=false, and their ids are
+ * not in completeIds.
  */
 export function decodeMirror(urls) {
   const groups = new Map();
@@ -395,7 +402,8 @@ export function decodeMirror(urls) {
   }
   let entries = {};
   let complete = true;
-  for (const { n, parts } of groups.values()) {
+  const completeIds = [];
+  for (const [id, { n, parts }] of groups) {
     if (parts.filter((p) => p !== undefined).length !== n) {
       complete = false;
       continue;
@@ -403,11 +411,12 @@ export function decodeMirror(urls) {
     try {
       const data = JSON.parse(fromBase64Url(parts.join('')));
       entries = mergeMirrorEntries(entries, data.e || {});
+      completeIds.push(id);
     } catch {
       complete = false;
     }
   }
-  return { entries, complete, writes: groups.size };
+  return { entries, complete, completeIds };
 }
 
 const sameTags = (a = [], b = []) => a.length === b.length && a.every((t, i) => t === b[i]);

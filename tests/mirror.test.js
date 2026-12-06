@@ -89,16 +89,99 @@ test('edits on two devices: newest wins; deletions and cleared tags propagate', 
   assert.deepEqual(await tagsOf('https://a.test/'), [], 'old tags not resurrected after delete');
 });
 
-test('an incomplete (still syncing) data folder is never overwritten', async () => {
-  await store.addBookmark({ url: 'https://a.test/', tags: ['x'] });
+const dataFolders = async () => (await chrome.bookmarks.getTree())[0].children[1].children.filter((c) => c.title === DATA_FOLDER_TITLE);
+const dataUrls = async () => (await dataFolders()).flatMap((f) => f.children.map((c) => c.url));
+
+test('an incomplete (still syncing) copy is kept, does not block backups, and is merged once it arrives', async () => {
+  const a = await store.addBookmark({ url: 'https://a.test/', tags: ['x'] });
+  const b = await store.addBookmark({ url: 'https://b.test/' });
   await syncMirror();
-  const folder = (await chrome.bookmarks.getTree())[0].children[1].children.find((c) => c.title === DATA_FOLDER_TITLE);
-  // Pretend a second chunk from another device's write hasn't arrived yet.
-  await chrome.bookmarks.update(folder.children[0].id, { url: folder.children[0].url.replace(/\/0\/1#/, '/0/2#') });
-  const before = (await chrome.bookmarks.getChildren(folder.id)).map((c) => c.url);
-  await store.updateBookmark((await store.loadAll()).bookmarks[0].id, { tags: ['changed'] });
+  const [folder] = await dataFolders();
+  // Another device's write, of which only the first chunk has arrived.
+  const entries = { '//b.test': { g: ['remote'], ga: Date.now() } };
+  for (let i = 0; i < 1000; i++) entries[`//elsewhere${i}.test`] = { g: ['t'], ga: 1 };
+  const [first, ...rest] = encodeMirror(entries, 'remote');
+  assert.ok(rest.length);
+  await chrome.bookmarks.create({ parentId: folder.id, ...first });
+
+  await store.updateBookmark(a.id, { tags: ['changed'] });
   await syncMirror();
-  assert.deepEqual((await chrome.bookmarks.getChildren(folder.id)).map((c) => c.url), before);
+  assert.ok((await dataUrls()).includes(first.url), 'partial copy untouched');
+  reinstall();
+  await syncMirror();
+  assert.deepEqual(await tagsOf('https://a.test/'), ['changed'], 'our edit was still backed up');
+
+  const settled = await dataUrls();
+  await syncMirror();
+  assert.deepEqual(await dataUrls(), settled, 'no rewriting while waiting');
+
+  for (const c of rest) await chrome.bookmarks.create({ parentId: folder.id, ...c });
+  await syncMirror();
+  assert.deepEqual(await tagsOf(b.url), ['remote']);
+  assert.equal(decodeMirror(await dataUrls()).completeIds.length, 1, 'folded into one copy');
+});
+
+test('a backup interrupted at any step loses nothing and recovers', async (t) => {
+  t.mock.method(console, 'error', () => {}); // the simulated failures are logged
+  let finished = false;
+  let steps = 0;
+  for (; !finished; steps++) {
+    globalThis.chrome = fakeChrome();
+    for (let i = 0; i < 400; i++) await store.addBookmark({ url: `https://site${i}.test/some/typical/path`, tags: ['work'] });
+    await syncMirror();
+    assert.ok((await dataUrls()).length > 1, 'needs several chunks');
+    const { id, url } = (await store.loadAll()).bookmarks[0];
+    await store.modifyTags([id], () => ['edited']);
+
+    // The browser "closes" after `steps` bookmark changes.
+    const real = { ...chrome.bookmarks };
+    let left = steps;
+    finished = true;
+    for (const m of ['create', 'update', 'remove', 'removeTree']) {
+      chrome.bookmarks[m] = async (...args) => {
+        if (left-- > 0) return real[m](...args);
+        finished = false;
+        throw new Error('simulated shutdown');
+      };
+    }
+    await syncMirror();
+    Object.assign(chrome.bookmarks, real);
+
+    const afterCrash = structuredClone(chrome._getLocal());
+    assert.equal(Object.keys(decodeMirror(await dataUrls()).entries).length, 400, `readable copy after ${steps} steps`);
+
+    chrome._setLocal(afterCrash);
+    await syncMirror();
+    const { complete, completeIds } = decodeMirror(await dataUrls());
+    assert.ok(complete && completeIds.length === 1, `leftovers cleaned up after ${steps} steps`);
+    assert.equal(chrome._getLocal().mirrorPending, undefined);
+    reinstall();
+    await syncMirror();
+    assert.deepEqual(await tagsOf(url), ['edited']);
+    assert.ok((await store.loadAll()).bookmarks.every((b) => b.tags.length));
+  }
+  assert.ok(steps > 4, 'covered both adding the new copy and deleting the old one');
+});
+
+test('a backup already damaged by an older version starts working again', async () => {
+  const a = await store.addBookmark({ url: 'https://a.test/', tags: ['x'] });
+  const folder = await chrome.bookmarks.create({ parentId: '2', title: DATA_FOLDER_TITLE });
+  for (const [id, i] of [['new', 0], ['old', 1]]) await chrome.bookmarks.create({ parentId: folder.id, title: '', url: `https://bookmark-manager-data.invalid/${id}/${i}/2#abc` });
+  await syncMirror();
+  reinstall();
+  await syncMirror();
+  assert.deepEqual(await tagsOf(a.url), ['x']);
+});
+
+test('data folders created separately on two devices are folded into one', async () => {
+  const a = await store.addBookmark({ url: 'https://a.test/', tags: ['x'] });
+  const b = await store.addBookmark({ url: 'https://b.test/' });
+  await syncMirror();
+  const second = await chrome.bookmarks.create({ parentId: '2', title: DATA_FOLDER_TITLE });
+  for (const c of encodeMirror({ '//b.test': { g: ['y'], ga: 5 } })) await chrome.bookmarks.create({ parentId: second.id, ...c });
+  await syncMirror();
+  assert.equal((await dataFolders()).length, 1);
+  assert.deepEqual([await tagsOf(a.url), await tagsOf(b.url)], [['x'], ['y']]);
 });
 
 test('mergeMeta: a manual date edit beats an older visit, but a later visit still counts', () => {
