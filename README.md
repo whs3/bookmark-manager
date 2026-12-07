@@ -20,7 +20,7 @@ pick `extension/manifest.json`. Favicons aren't shown in Firefox.
 | Search by name, URL, or tag | Type in the popup or manager. `#work`, `tag:`, `title:`, `url:`, `folder:`, `-exclude`, `"phrases"` |
 | Tag groups | Tags show in the manager sidebar with counts; click one (or `[` / `]`) to filter. Rename or delete tags from the sidebar |
 | Saved / last used dates | Saved = browser's date added (or the imported date). Last used is recorded when you open the bookmark from the extension **or** visit its URL in any tab. Use **Fill from history** to backfill it |
-| No duplicates | Adding, editing, importing and the browser's own ☆ button are all checked. URLs count as the same when they differ only by http/https, `www.`, a trailing slash, or `utm_*` tracking parameters. You can turn this off in Help (`?`) |
+| No duplicates | Adding, editing, importing and the browser's own ☆ button are all checked. URLs count as the same when they differ only by http/https, `www.`, a trailing slash, or `utm_*` tracking parameters. Duplicates that arrive through browser sync, or that you make in the browser's own bookmark manager, are left alone. You can turn this off in Help (`?`) |
 | Edit / rename / delete | ✎ button on any row (manager or popup), double-click, or `e` / `F2`: edit name, URL, tags, folder, saved date and last-used date. `Del` deletes, with undo (`Ctrl+Z`). Bulk tag and delete for selections |
 | Sort by last used | Default sort. `s` cycles through last used, date saved, name, and URL |
 | Broken bookmarks | `b` checks the bookmarks currently shown. 404/410 and unreachable sites are pre-selected. 403s and timeouts are marked "Check". You can then delete them or tag them `#broken` |

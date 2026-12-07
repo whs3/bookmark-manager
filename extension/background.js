@@ -1,11 +1,11 @@
 // Background worker:
 //  - records "last used" whenever a tab finishes loading a bookmarked URL
-//  - blocks duplicate bookmarks created anywhere (including the browser's star)
+//  - blocks duplicate bookmarks made with the browser's star button
 //  - cleans up metadata when bookmarks are deleted
 //  - handles the global keyboard shortcuts
 //  - keeps the durable copy of tags/dates in the bookmarks tree up to date
 
-import { normalizeUrl, isDataUrl } from './lib/core.js';
+import { normalizeUrl, isDataUrl, isLocalSave } from './lib/core.js';
 import { getSettings, patchMeta, removeMeta, addBookmark, DuplicateError, getTree, flattenTree, openManager, META_PREFIX } from './lib/store.js';
 import { syncMirror } from './lib/mirror.js';
 
@@ -63,6 +63,7 @@ chrome.bookmarks.onImportEnded?.addListener(() => {
 });
 
 chrome.bookmarks.onCreated.addListener(async (id, node) => {
+  const createdAt = Date.now();
   invalidate();
   if (!node.url || browserImporting || isDataUrl(node.url)) return;
   const [settings, { bulkUntil = 0 }] = await Promise.all([getSettings(), chrome.storage.local.get('bulkUntil')]);
@@ -70,6 +71,10 @@ chrome.bookmarks.onCreated.addListener(async (id, node) => {
   if (!settings.blockDuplicates) return markNewAsUsed(id, node);
   const others = ((await getIndex()).get(normalizeUrl(node.url)) || []).filter((b) => b.id !== id);
   if (!others.length) return markNewAsUsed(id, node);
+  // Never delete a bookmark that may have come from browser sync: the deletion
+  // would sync back and remove it from every other device too.
+  const tabs = await chrome.tabs.query({});
+  if (!isLocalSave(node, tabs.map((t) => t.url), createdAt)) return markNewAsUsed(id, node);
   await chrome.bookmarks.remove(id);
   const o = others[0];
   notify('Duplicate bookmark blocked', `Already saved as “${o.title}”${o.folder ? ` in ${o.folder}` : ''}.`);

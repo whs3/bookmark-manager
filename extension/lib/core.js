@@ -29,6 +29,18 @@ export function normalizeUrl(raw) {
   return `//${host}${port}${path}${qs}${hash}`;
 }
 
+/**
+ * Was this new bookmark saved here just now (the browser's star button), as
+ * opposed to arriving through browser sync? The bookmarks API doesn't say, so
+ * require both a fresh creation date (synced bookmarks keep their original one)
+ * and an open tab showing that page. When in doubt the answer is no.
+ */
+export function isLocalSave(node, tabUrls, now = Date.now()) {
+  if (!node.dateAdded || Math.abs(now - node.dateAdded) > 10_000) return false;
+  const key = normalizeUrl(node.url);
+  return tabUrls.some((u) => u && normalizeUrl(u) === key);
+}
+
 export function isParsableUrl(s) {
   try {
     new URL(String(s));
