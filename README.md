@@ -24,7 +24,7 @@ pick `extension/manifest.json`. Favicons aren't shown in Firefox.
 | Edit / rename / delete | ✎ button on any row (manager or popup), double-click, or `e` / `F2`: edit name, URL, tags, folder, saved date and last-used date. `Del` deletes, with undo (`Ctrl+Z`). Bulk tag and delete for selections |
 | Sort by last used | Default sort. `s` cycles through last used, date saved, name, and URL |
 | Broken bookmarks | `b` checks the bookmarks currently shown. 404/410 and unreachable sites are pre-selected. 403s and timeouts are marked "Check". You can then delete them or tag them `#broken` |
-| Import / export | `i` / `o`. JSON or CSV with columns `title,url,tags,folder,dateAdded,lastUsed` (tags separated by `;`). Imports create missing folders and merge tags into existing bookmarks instead of making duplicates |
+| Import / export | `i` / `o`. JSON or CSV with columns `title,url,tags,folder,dateAdded,lastUsed` (tags separated by `;`). Imports create missing folders and merge tags and dates into existing bookmarks instead of making duplicates (the earliest saved date and latest last-used date win; dates you edited by hand are kept) |
 
 ## Keyboard shortcuts
 

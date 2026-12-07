@@ -214,3 +214,37 @@ test('edited dates survive a reinstall', async () => {
   assert.equal(b.savedAt, 1234);
   assert.equal(b.lastUsed, null);
 });
+
+test('editing a URL moves its backup entry instead of leaving the old one behind', async () => {
+  const keys = async () => Object.keys(decodeMirror(await dataUrls()).entries).sort();
+  const a = await store.addBookmark({ url: 'https://old.test/', tags: ['x'] });
+  const b = await store.addBookmark({ url: 'https://native.test/', tags: ['y'] });
+  await syncMirror();
+  await store.updateBookmark(a.id, { url: 'https://new.test/' });
+  await chrome.bookmarks.update(b.id, { url: 'https://native2.test/' }); // edited in the browser's own UI
+  await syncMirror();
+  assert.deepEqual(await keys(), ['//native2.test', '//new.test']);
+
+  reinstall();
+  await store.addBookmark({ url: 'https://old.test/' });
+  await syncMirror();
+  assert.deepEqual(await tagsOf('https://new.test/'), ['x']);
+  assert.deepEqual(await tagsOf('https://old.test/'), [], 'old tags do not come back');
+});
+
+test('editing one of two bookmarks with the same URL keeps the entry for the other', async () => {
+  const a = await store.addBookmark({ url: 'https://a.test/', tags: ['x'] });
+  const copy = await chrome.bookmarks.create({ title: 'copy', url: 'https://a.test/' });
+  await syncMirror();
+  await store.updateBookmark(copy.id, { url: 'https://b.test/' });
+  await syncMirror();
+  reinstall();
+  await syncMirror();
+  assert.deepEqual(await tagsOf(a.url), ['x']);
+});
+
+test('devices with different imported saved dates settle on the earliest', () => {
+  const side = (savedAt) => new Map([['a', { id: '1', tags: [], tagsAt: 0, lastUsed: null, savedAt, datesAt: 0 }]]);
+  assert.equal(mergeMeta(side(500), { a: { s: 300 } }).localWrites['1'].savedAt, 300);
+  assert.deepEqual(mergeMeta(side(300), { a: { s: 500 } }).mirror.a, { s: 300 });
+});

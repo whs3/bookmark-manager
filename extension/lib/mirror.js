@@ -48,13 +48,19 @@ async function doSync() {
   const { entries, completeIds } = decodeMirror(urls);
 
   const local = new Map();
+  const urlKeys = {}; // bookmark id → normalized URL, remembered until the next sync
   for (const b of flattenTree(root, stored).bookmarks) {
+    urlKeys[b.id] = b.key;
     if (local.has(b.key)) continue;
     const m = stored[META_PREFIX + b.id] || {};
     local.set(b.key, { id: b.id, tags: m.tags || [], tagsAt: m.tagsAt || 0, lastUsed: m.lastUsed || null, savedAt: m.savedAt || null, datesAt: m.datesAt || 0 });
   }
   const removals = stored.mirrorRemovals || [];
-  const { localWrites, mirror, changed } = mergeMeta(local, entries, removals);
+  // A bookmark whose URL was edited (here, in the browser's own UI or on another
+  // device) is now stored under its new URL, so drop the entry for the old one.
+  const oldKeys = stored.mirrorUrlKeys || {};
+  const renamed = Object.keys(urlKeys).filter((id) => oldKeys[id] && oldKeys[id] !== urlKeys[id]).map((id) => oldKeys[id]);
+  const { localWrites, mirror, changed } = mergeMeta(local, entries, [...removals, ...renamed]);
 
   // Re-read right before writing and skip anything edited while we were merging.
   const keys = Object.keys(localWrites).map((id) => META_PREFIX + id);
@@ -78,6 +84,7 @@ async function doSync() {
   }
   await removeWrites(folders, obsolete);
   if (wrote || stored.mirrorPending) await chrome.storage.local.remove(['mirrorPending']);
+  if (JSON.stringify(oldKeys) !== JSON.stringify(urlKeys)) await chrome.storage.local.set({ mirrorUrlKeys: urlKeys });
   if (removals.length) {
     const { mirrorRemovals = [] } = await chrome.storage.local.get('mirrorRemovals');
     await chrome.storage.local.set({ mirrorRemovals: mirrorRemovals.filter((k) => !removals.includes(k)) });

@@ -492,7 +492,7 @@ els.file.addEventListener('change', async () => {
   const rootName = state.folders.find((f) => f.id === defaultFolderId())?.path ?? 'Other bookmarks';
   const ok = await ask({
     title: `Import ${plural(records.length, 'bookmark')}?`,
-    message: `From ${file.name}. URLs you already have are not duplicated — their tags are merged instead. Missing folders are created; entries without a folder go to “${rootName}”.${errText}`,
+    message: `From ${file.name}. URLs you already have are not duplicated — their tags and dates are merged instead. Missing folders are created; entries without a folder go to “${rootName}”.${errText}`,
     ok: 'Import',
   });
   if (!ok) return;
@@ -505,7 +505,7 @@ els.file.addEventListener('change', async () => {
   }
   await reload();
   const failed = res.failed.length ? `\n\n${res.failed.length} failed:\n${res.failed.slice(0, 5).join('\n')}` : '';
-  info('Import complete', `${plural(res.added, 'bookmark')} added\n${res.merged} existing bookmarks got new tags\n${plural(res.duplicates, 'duplicate')} skipped${failed}`);
+  info('Import complete', `${plural(res.added, 'bookmark')} added\n${plural(res.merged, 'existing bookmark')} updated with tags or dates\n${plural(res.duplicates, 'duplicate')} skipped${failed}`);
 });
 
 function openExport() {

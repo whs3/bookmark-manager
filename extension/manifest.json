@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Bookmark Manager",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Search, tag, sort, de-duplicate, import/export and clean up broken bookmarks — all from the keyboard.",
   "permissions": ["bookmarks", "storage", "tabs", "notifications", "alarms", "favicon"],
   "optional_permissions": ["history"],

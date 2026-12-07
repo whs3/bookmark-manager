@@ -96,3 +96,27 @@ test('updateBookmark edits every attribute, and dates can be reset', async () =>
   assert.notEqual(b.savedAt, 1000);
   assert.equal(b.lastUsed, null);
 });
+
+test('import merges dates into existing bookmarks', async () => {
+  const day = 86400e3;
+  const now = Date.now();
+  const add = (n) => store.addBookmark({ url: `https://${n}.test/` });
+  const [old, recent, edited] = [await add('old'), await add('recent'), await add('edited')];
+  await store.markUsed(old.id, now - 5 * day);
+  await store.markUsed(recent.id, now - day);
+  await store.updateBookmark(edited.id, { savedAt: now - 2 * day, lastUsed: null });
+  const rec = (n, savedAt, lastUsed) => ({ title: n, url: `https://${n}.test/`, tags: [], folder: '', savedAt, lastUsed });
+  const records = [rec('old', now - 90 * day, now - 3 * day), rec('recent', now + day, now - 3 * day), rec('edited', now - 90 * day, now - 3 * day)];
+
+  const res = await store.importRecords(records);
+  assert.deepEqual([res.added, res.merged, res.duplicates], [0, 1, 2]);
+  const get = async (id) => (await store.loadAll()).bookmarks.find((b) => b.id === id);
+  const o = await get(old.id);
+  assert.deepEqual([o.savedAt, o.lastUsed], [now - 90 * day, now - 3 * day], 'earlier saved and later used dates taken');
+  const r = await get(recent.id);
+  assert.deepEqual([r.savedAt, r.lastUsed], [recent.dateAdded, now - day], 'better dates kept');
+  const e = await get(edited.id);
+  assert.deepEqual([e.savedAt, e.lastUsed], [now - 2 * day, null], 'manual edits kept');
+
+  assert.equal((await store.importRecords(records)).merged, 0, 'importing again changes nothing');
+});

@@ -448,7 +448,7 @@ function compactEntry({ g = [], ga = 0, u = 0, s = 0, da = 0 }) {
  *  - Tags: the side edited most recently (ga) wins.
  *  - Dates: if one side's dates were edited by hand more recently (da), its values win —
  *    except that a visit (u) newer than that edit still counts. Otherwise the latest visit
- *    wins and an imported/edited savedAt is kept.
+ *    wins, and the earliest imported/edited savedAt (so all devices settle on the same one).
  */
 function mergeEntry(a = {}, b = {}) {
   const ad = a.da || 0;
@@ -463,7 +463,7 @@ function mergeEntry(a = {}, b = {}) {
     s = a.s || 0;
   } else {
     u = Math.max(a.u || 0, b.u || 0);
-    s = a.s || b.s || 0;
+    s = a.s && b.s ? Math.min(a.s, b.s) : a.s || b.s || 0;
   }
   return compactEntry({
     g: (b.ga || 0) > (a.ga || 0) ? b.g : a.g,

@@ -245,8 +245,22 @@ async function ensureFolder(root, path, cache) {
 }
 
 /**
+ * What an imported record adds to a bookmark that already exists: extra tags, an
+ * earlier saved date, a later last-used date. Dates edited by hand are kept, except
+ * that a visit after that edit still counts (same rule as syncing, see core.js).
+ */
+function importPatch(existing, meta, r) {
+  const patch = {};
+  const tags = normalizeTags([...existing.tags, ...r.tags]);
+  if (tags.length > existing.tags.length) Object.assign(patch, { tags, tagsAt: Date.now() });
+  if (r.savedAt && !meta.datesAt && r.savedAt < (existing.savedAt ?? Infinity)) patch.savedAt = r.savedAt;
+  if (r.lastUsed && r.lastUsed > Math.max(existing.lastUsed || 0, meta.datesAt || 0)) patch.lastUsed = r.lastUsed;
+  return patch;
+}
+
+/**
  * Import parsed records. Records whose URL is already bookmarked are not
- * added again; their tags are merged into the existing bookmark instead.
+ * added again; their tags and dates are merged into the existing bookmark.
  */
 export async function importRecords(records, onProgress) {
   const root = await getTree();
@@ -264,11 +278,12 @@ export async function importRecords(records, onProgress) {
       const key = normalizeUrl(r.url);
       const existing = byKey.get(key);
       if (existing) {
-        const tags = normalizeTags([...existing.tags, ...r.tags]);
-        if (tags.length > existing.tags.length) {
-          const k = META_PREFIX + existing.id;
-          writes[k] = { ...(writes[k] ?? stored[k] ?? {}), tags, tagsAt: Date.now() };
-          existing.tags = tags;
+        const k = META_PREFIX + existing.id;
+        const meta = writes[k] ?? stored[k] ?? {};
+        const patch = importPatch(existing, meta, r);
+        if (Object.keys(patch).length) {
+          writes[k] = { ...meta, ...patch };
+          Object.assign(existing, patch);
           result.merged++;
         } else result.duplicates++;
       } else {
@@ -279,7 +294,7 @@ export async function importRecords(records, onProgress) {
           if (r.savedAt) meta.savedAt = r.savedAt;
           if (r.lastUsed) meta.lastUsed = r.lastUsed;
           writes[META_PREFIX + node.id] = meta;
-          byKey.set(key, { id: node.id, key, tags: r.tags });
+          byKey.set(key, { id: node.id, key, tags: r.tags, savedAt: r.savedAt ?? node.dateAdded, lastUsed: r.lastUsed });
           result.added++;
         } catch (e) {
           result.failed.push(`${r.url}: ${e.message}`);
