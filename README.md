@@ -5,13 +5,40 @@ A keyboard-driven manager for your **real** browser bookmarks: search, tag group
 
 ## Install (Chrome, Edge, Brave)
 
-1. Open `chrome://extensions` (or `edge://extensions`).
-2. Turn on **Developer mode**.
-3. Click **Load unpacked** and select the `extension/` folder.
-4. Pin the extension and press **Alt+K** to open the search popup.
+1. Download the extension to a permanent location, because the browser runs it from that folder:
+   ```
+   git clone git@github.com:whs3/bookmark-manager.git
+   ```
+   This needs an SSH key for GitHub. Without one, run `npm run package` on a machine that has the
+   repo, copy `bookmark-manager.zip` over, and unzip it into its own folder.
+2. Open `chrome://extensions` (or `edge://extensions`, `brave://extensions`).
+3. Turn on **Developer mode**.
+4. Click **Load unpacked** and select the `extension/` folder (or the unzipped folder).
+5. Pin the extension and press **Alt+K** to open the search popup. If the shortcut doesn't work,
+   set it at `chrome://extensions/shortcuts`.
 
 **Firefox (121+):** open `about:debugging#/runtime/this-firefox` → *Load Temporary Add-on* →
 pick `extension/manifest.json`. Favicons aren't shown in Firefox.
+
+### Moving to another machine
+
+1. **On the old machine,** check that the extension is up to date (see *Updating* below). Then open
+   the manager (`Alt+Shift+M`), press `o`, and export all bookmarks as JSON.
+2. **On the new machine,** turn on browser bookmark sync and let it finish. If you don't use sync,
+   copy the JSON file over instead.
+3. Install the extension as above, and check that its card shows the same version on both machines.
+4. Check your tags and dates:
+   - **With sync,** they should appear on their own within about 5 minutes.
+   - **Without sync, or if any are missing,** open the manager, press `i`, and choose the JSON file.
+     Bookmarks you already have are not duplicated.
+
+### Updating
+
+Export a JSON backup, run `git pull` (or replace the files in the same folder), then click
+**reload** on the extension card. Update every machine that shares the same synced bookmarks.
+
+Don't remove and re-add the extension: that wipes its local storage and leaves you relying on the
+backup copy described in [Where data lives](#where-data-lives).
 
 ## Features
 
