@@ -574,7 +574,9 @@ async function startCheck(list) {
       results.append(
         h('label', { class: 'check-row', dataset: { id: r.bm.id } },
           h('input', { type: 'checkbox', checked: r.status === 'broken' }),
-          h('span', { class: 't' }, h('div', {}, r.bm.title || r.bm.url), h('div', { class: 'u', title: r.bm.url }, r.bm.url)),
+          h('span', { class: 't' }, h('div', {}, r.bm.title || r.bm.url), h('div', { class: 'u' },
+            // A real link, so clicking it opens the page without toggling the row's checkbox.
+            h('a', { href: r.bm.url, target: '_blank', rel: 'noopener noreferrer', title: `Open in a new tab: ${r.bm.url}` }, r.bm.url))),
           h('span', { class: `badge ${r.status}`, title: r.reason }, `${r.status === 'broken' ? 'Broken' : 'Check'} · ${r.reason}`)),
       );
     },
