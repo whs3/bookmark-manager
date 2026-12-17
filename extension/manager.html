@@ -10,7 +10,7 @@
 </head>
 <body>
   <header class="topbar">
-    <h1><img src="icons/icon32.png" alt="" width="22" height="22"> Bookmarks</h1>
+    <h1><img src="icons/icon32.png" alt="" width="22" height="22"><span class="brand">Bookmarks <span id="app-version" class="version"></span></span></h1>
     <div class="search">
       <input id="search" type="search" placeholder="Search name, URL or #tag…" autocomplete="off" spellcheck="false" aria-label="Search bookmarks" aria-controls="list">
       <kbd class="search-kbd">/</kbd>
@@ -24,6 +24,7 @@
       </select>
     </label>
     <div class="tools">
+      <button id="btn-open-tag" hidden title="Open every bookmark with the selected tag (G)">Open all</button>
       <button id="btn-add" class="primary" title="New bookmark (N)">New</button>
       <button id="btn-import" title="Import CSV or JSON (I)">Import</button>
       <button id="btn-export" title="Export CSV or JSON (O)">Export</button>
@@ -156,6 +157,7 @@
           <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous / next tag group</dd>
           <dt><kbd>Enter</kbd></dt><dd>Open in new tab</dd>
           <dt><kbd>Shift</kbd>+<kbd>Enter</kbd></dt><dd>Open in background tab</dd>
+          <dt><kbd>g</kbd></dt><dd>Open all bookmarks in the selected tag</dd>
           <dt><kbd>s</kbd></dt><dd>Cycle sort order</dd>
           <dt><kbd>Esc</kbd></dt><dd>Clear selection, tag filter, then search</dd>
         </dl>
@@ -186,6 +188,7 @@
         <button type="button" id="help-shortcuts" class="link small">Change browser shortcuts</button>
       </section>
     </div>
+    <p class="small">Select a tag and press <kbd>g</kbd>, or click <b>Open all</b> or the tag’s <b>Open</b> button, to open every bookmark with that tag in its own background tab. A group of 10 or more asks you to confirm first.</p>
     <h3>Search syntax</h3>
     <p class="small"><code>react hooks</code> all words · <code>#work</code> or <code>tag:work</code> tag · <code>title:</code> <code>url:</code> <code>folder:</code> one field · <code>-#done</code> exclude · <code>"exact phrase"</code></p>
     <h3>Settings</h3>

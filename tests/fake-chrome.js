@@ -7,6 +7,7 @@ export function fakeChrome() {
   for (const [id, title] of [['1', 'Bookmarks bar'], ['2', 'Other bookmarks']]) root.children.push(add({ id, title, parentId: '0' }));
   const clone = (n) => ({ ...n, children: n.children?.map((c) => clone(c)) });
   let local = {};
+  const tabs = [];
   const fakeRemove = (id) => {
     const n = nodes.get(id);
     const p = nodes.get(n.parentId);
@@ -37,6 +38,22 @@ export function fakeChrome() {
     // Test hooks: swap extension storage to simulate a reinstall or another device.
     _getLocal: () => local,
     _setLocal: (o) => (local = o),
+    tabs: {
+      created: tabs,
+      create: async (props) => {
+        const tab = { id: nextId++, active: true, ...props };
+        tabs.push(tab);
+        return tab;
+      },
+      query: async () => tabs.map((t) => ({ ...t })),
+      update: async (id, props) => {
+        const tab = typeof id === 'object' ? tabs[tabs.length - 1] : tabs.find((t) => t.id === id);
+        if (tab) Object.assign(tab, props);
+        return tab ? { ...tab } : undefined;
+      },
+    },
+    windows: { update: async () => {} },
+    runtime: { getURL: (p) => p, getManifest: () => ({ version: '1.1.2' }) },
     storage: {
       local: {
         get: async (keys) => {

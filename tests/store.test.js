@@ -120,3 +120,27 @@ test('import merges dates into existing bookmarks', async () => {
 
   assert.equal((await store.importRecords(records)).merged, 0, 'importing again changes nothing');
 });
+
+test('openBookmarks opens each URL in a background tab and stamps last used together', async () => {
+  const a = await store.addBookmark({ title: 'A', url: 'https://a.test/', tags: ['work'] });
+  const b = await store.addBookmark({ title: 'B', url: 'https://b.test/', tags: ['work'] });
+  const c = await store.addBookmark({ title: 'C', url: 'https://c.test/', tags: ['home'] });
+  const cUsed = (await store.loadAll()).bookmarks.find((bm) => bm.id === c.id).lastUsed;
+  const before = Date.now();
+  const n = await store.openBookmarks([
+    { id: b.id, url: 'https://b.test/' },
+    { id: a.id, url: 'https://a.test/' },
+  ]);
+  assert.equal(n, 2);
+  assert.deepEqual(
+    chrome.tabs.created.map((t) => ({ url: t.url, active: t.active })),
+    [
+      { url: 'https://b.test/', active: false },
+      { url: 'https://a.test/', active: false },
+    ],
+  );
+  const { bookmarks } = await store.loadAll();
+  const byTitle = Object.fromEntries(bookmarks.map((bm) => [bm.title, bm]));
+  assert.ok(byTitle.A.lastUsed >= before && byTitle.A.lastUsed === byTitle.B.lastUsed);
+  assert.equal(byTitle.C.lastUsed, cUsed);
+});

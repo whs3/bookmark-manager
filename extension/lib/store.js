@@ -203,6 +203,31 @@ export async function openBookmark(b, mode = 'new') {
   else await chrome.tabs.create({ url: b.url, active: mode !== 'background' });
 }
 
+/**
+ * Open every bookmark in its own background tab, in the given order, and
+ * record them all as used at the same moment.
+ * Returns how many tabs were opened.
+ */
+export async function openBookmarks(bookmarks) {
+  const when = Date.now();
+  const openedIds = [];
+  for (const b of bookmarks) {
+    await chrome.tabs.create({ url: b.url, active: false });
+    openedIds.push(b.id);
+  }
+  if (openedIds.length) {
+    const keys = openedIds.map((id) => META_PREFIX + id);
+    const cur = await chrome.storage.local.get(keys);
+    const out = {};
+    for (const id of openedIds) {
+      const k = META_PREFIX + id;
+      out[k] = { ...(cur[k] || {}), lastUsed: when };
+    }
+    await chrome.storage.local.set(out);
+  }
+  return openedIds.length;
+}
+
 export async function openManager(params = '') {
   const base = chrome.runtime.getURL('manager.html');
   const url = params ? `${base}?${params}` : base;

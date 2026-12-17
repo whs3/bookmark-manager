@@ -15,6 +15,12 @@ const els = {
 
 const UNTAGGED = Symbol('untagged');
 const SORT_ORDER = Object.keys(SORTS);
+// Opening this many tabs at once is easy to do by mistake, so ask first.
+const OPEN_TAG_CONFIRM_AT = 10;
+
+const versionEl = document.getElementById('app-version');
+const appVersion = chrome.runtime?.getManifest?.()?.version;
+if (versionEl && appVersion) versionEl.textContent = `V${appVersion}`;
 
 const state = {
   all: [], folders: [], view: [], byId: new Map(),
@@ -85,8 +91,15 @@ function renderTags() {
     h('div', { class: 'side-title' }, 'Tags'),
     counts.map(([t, n]) =>
       item('#' + t, t, n, h('span', { class: 'tagactions' },
-        h('button', { title: `Rename #${t}`, 'aria-label': `Rename tag ${t}`, onclick: () => renameTag(t) }, '✎'),
-        h('button', { title: `Remove #${t} from all bookmarks`, 'aria-label': `Delete tag ${t}`, onclick: () => deleteTag(t) }, '×')))),
+        h('button', {
+          class: 'tag-open',
+          title: `Open all ${n} bookmarks tagged #${t} in new tabs`,
+          'aria-label': `Open all bookmarks tagged ${t}`,
+          onclick: () => openTagged(t),
+        }, 'Open'),
+        h('span', { class: 'tag-edit' },
+          h('button', { title: `Rename #${t}`, 'aria-label': `Rename tag ${t}`, onclick: () => renameTag(t) }, '✎'),
+          h('button', { title: `Remove #${t} from all bookmarks`, 'aria-label': `Delete tag ${t}`, onclick: () => deleteTag(t) }, '×'))))),
     counts.length ? null : h('p', { class: 'hint' }, 'No tags yet. Select bookmarks and press T to tag them.'),
   );
 }
@@ -143,6 +156,15 @@ function renderChrome() {
 
   els.sort.value = state.sort;
   document.querySelectorAll('.list-head [data-sort]').forEach((b) => b.classList.toggle('active', b.dataset.sort === state.sort));
+
+  const openTagBtn = $('#btn-open-tag');
+  if (typeof state.tag === 'string') {
+    const tagCount = state.all.filter((b) => b.tags.includes(state.tag)).length;
+    openTagBtn.hidden = false;
+    openTagBtn.title = `Open all ${tagCount} bookmarks tagged #${state.tag} in new tabs (G)`;
+  } else {
+    openTagBtn.hidden = true;
+  }
 
   const filter = state.tag === UNTAGGED ? 'untagged' : state.tag ? `#${state.tag}` : '';
   const parts = [`${state.view.length === state.all.length ? '' : `${state.view.length} of `}${plural(state.all.length, 'bookmark')}`];
@@ -456,6 +478,40 @@ function tagAction() {
   else if (current()) openEditor(current(), 'tags');
 }
 
+function bookmarksWithTag(tag) {
+  return sortBookmarks(state.all.filter((b) => b.tags.includes(tag)), state.sort);
+}
+
+let openingTag = false;
+/** Open every bookmark that has this tag, each in its own background tab. */
+async function openTagged(tag) {
+  if (openingTag || typeof tag !== 'string') return;
+  const items = bookmarksWithTag(tag);
+  if (!items.length) return toast(`No bookmarks tagged #${tag}.`);
+  openingTag = true;
+  try {
+    if (items.length >= OPEN_TAG_CONFIRM_AT) {
+      const ok = await ask({
+        title: `Open ${plural(items.length, 'bookmark')}?`,
+        message: `Every bookmark tagged #${tag} will open in its own background tab.`,
+        ok: `Open ${items.length}`,
+      });
+      if (!ok) return;
+    }
+    const n = await store.openBookmarks(items);
+    toast(`Opened ${plural(n, 'bookmark')} tagged #${tag}`);
+  } catch (e) {
+    toast(e?.message || 'Could not open those bookmarks.');
+  } finally {
+    openingTag = false;
+  }
+}
+
+function openCurrentTag() {
+  if (typeof state.tag !== 'string') return toast('Select a tag in the sidebar first.');
+  return openTagged(state.tag);
+}
+
 async function renameTag(t) {
   const v = await ask({ title: `Rename tag #${t}`, input: t, ok: 'Rename' });
   const to = normalizeTags(v ?? '')[0];
@@ -667,6 +723,7 @@ els.search.addEventListener('input', onSearch);
 els.sort.addEventListener('change', () => setSort(els.sort.value));
 document.querySelectorAll('.list-head [data-sort]').forEach((b) => b.addEventListener('click', () => setSort(b.dataset.sort)));
 els.selectAll.addEventListener('change', (e) => selectAllVisible(e.target.checked));
+$('#btn-open-tag').addEventListener('click', openCurrentTag);
 $('#btn-add').addEventListener('click', () => openEditor(null));
 $('#btn-import').addEventListener('click', () => els.file.click());
 $('#btn-export').addEventListener('click', openExport);
@@ -721,6 +778,7 @@ const KEYS = {
   Backspace: () => deleteItems(targets()),
   Escape: onEscape,
   s: cycleSort,
+  g: openCurrentTag,
   n: () => openEditor(null),
   i: () => els.file.click(),
   o: openExport,

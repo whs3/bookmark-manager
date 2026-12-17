@@ -10,6 +10,8 @@ code { font: 12px var(--mono); background: var(--bg-2); padding: 1px 4px; border
   padding: 10px 16px; border-bottom: 1px solid var(--border);
 }
 .topbar h1 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; }
+.topbar h1 .version { margin-left: 6px; font-size: 13px; font-weight: 600; color: var(--fg-2); letter-spacing: 0.01em; }
+.topbar h1 .version:empty { display: none; }
 .search { position: relative; flex: 1 1 280px; max-width: 640px; }
 .search input { width: 100%; padding: 8px 34px 8px 12px; font-size: 15px; }
 .search-kbd { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); pointer-events: none; }
@@ -32,10 +34,13 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .tagbtn:hover { background: none; }
 .tagbtn .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tagbtn .count { color: var(--fg-3); font-size: 12px; font-variant-numeric: tabular-nums; }
-.tagactions { display: none; padding-right: 4px; }
-.tagitem:hover .tagactions, .tagitem:focus-within .tagactions { display: flex; }
+.tagactions { display: flex; align-items: center; padding-right: 2px; }
+.tag-edit { display: none; }
+.tagitem:hover .tag-edit, .tagitem:focus-within .tag-edit { display: flex; }
 .tagactions button { background: none; border: none; padding: 2px 5px; color: var(--fg-3); }
 .tagactions button:hover { color: var(--fg); }
+.tag-open { font-size: 11px; font-weight: 700; color: var(--accent); padding: 2px 4px; }
+.tag-open:hover { color: var(--accent); }
 .hint { color: var(--fg-3); font-size: 12px; padding: 0 8px; }
 
 .banner, .bulkbar {
